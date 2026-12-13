@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Brozer VPN</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&display=swap">
 <style>
 :root{--bg:#07112b;--card:#101f47;--line:#223568;--text:#f3f7ff;--mute:#93a6d1;--green:#a8ccf0}
 *{box-sizing:border-box;margin:0;font:inherit;color:inherit}
@@ -18,7 +19,7 @@ h1{font-size:22px;font-weight:900;font-style:italic;margin-bottom:14px}h1 b{colo
 .ring{width:84px;height:84px;border-radius:50%;border:6px solid var(--line);display:grid;place-content:center;text-align:center;font-size:12px;flex:none}
 .ring b{font-size:26px;line-height:1}
 button{padding:14px;cursor:pointer;font-weight:600}
-button.main{background:var(--green);border:0;color:#062100;font-weight:800}
+button.main{background:var(--green);border:0;color:#062100;font-weight:700}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .list button{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
 .list button:last-child{border:0}
@@ -87,6 +88,22 @@ body::after{animation:drift 35s linear infinite,twinkle 5s ease-in-out infinite 
 }
 nav{border-radius:999px!important;overflow:hidden;isolation:isolate;transform:translateZ(0)}
 nav button{border-radius:999px!important}
+
+/* пухлый жирный шрифт */
+body{font-family:Comfortaa,system-ui,sans-serif;font-weight:700}
+h1,button,b{font-weight:700}
+h1{font-style:normal}
+/* без полосы прокрутки */
+html{scrollbar-width:none}
+::-webkit-scrollbar{display:none}
+/* телефон: без лагов, крупное меню повыше */
+@media (max-width:600px),(pointer:coarse){
+  *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  body{background-attachment:scroll;padding-bottom:170px}
+  body::before,body::after{animation:none!important}
+  nav{left:10px;right:10px;bottom:calc(52px + env(safe-area-inset-bottom,0px));padding:8px;background:#27427a}
+  nav button{padding:25px 0;font-size:15px}
+}
 </style>
 </head>
 <body>
