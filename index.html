@@ -188,6 +188,24 @@ img{-webkit-user-drag:none;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.vip::before{animation:none}}
 #plans .info{border:0!important;outline:0!important;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;font-size:20px}
 #plans .info::after{display:none}
+.big{font-size:56px}#flink{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+[hidden]{display:none!important}
+
+/* приглашения */
+.invite{position:relative;overflow:hidden;isolation:isolate;display:grid;justify-items:center;gap:10px;text-align:center;padding:24px;border-radius:44px;border:2px solid transparent;background:linear-gradient(160deg,#33599a,#1f3563) padding-box,linear-gradient(135deg,#e0efff,#5f93d6,#c9a9ff,#b7dcff) border-box;box-shadow:0 0 28px rgba(140,185,255,.4)}
+.invite::before{content:"";position:absolute;top:0;bottom:0;left:0;width:60%;z-index:-1;background:linear-gradient(105deg,transparent,rgba(190,220,255,.35),rgba(205,175,255,.25),transparent);transform:translateX(-110%);animation:sheen 4.5s ease-in-out infinite}
+.invite img{width:112px;height:112px;border-radius:50%;border:3px solid #cfe5ff;box-shadow:0 0 30px rgba(170,210,255,.7);animation:float 4s ease-in-out infinite}
+.invite>b{font-size:23px}
+.deal{display:flex;align-items:center;gap:10px}.deal em{font-style:normal;padding:9px 16px;border-radius:99px;background:rgba(255,255,255,.15)}.deal span{font-size:22px}
+.crew{text-align:center;border-radius:36px}
+.seats{display:flex;justify-content:center;gap:12px;margin-top:14px}
+.seats i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:24px;border:2px dashed #a8ccf0;color:#a8ccf0}
+.seats i.full{border-style:solid;background:linear-gradient(145deg,#b7d4f3,#8fb4e3)}
+.seats .gift{border:2px solid #ffe29a;background:rgba(255,215,120,.16);animation:float 3s ease-in-out infinite}
+.way{display:flex;align-items:center;gap:14px;padding:12px 16px 12px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.way span{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:22px;background:rgba(255,255,255,.14)}
+#friends button{border-radius:99px}#fbox{border-style:dashed;text-align:center;border-radius:28px}
+@media (prefers-reduced-motion:reduce){.invite::before,.invite img,.seats .gift{animation:none}}
 </style>
 </head>
 <body>
@@ -206,7 +224,7 @@ img{-webkit-user-drag:none;pointer-events:none}
   <button class="main" data-go="connect">⚡ Подключить</button>
   <div class="row"><button data-go="plans">Продлить</button><button data-msg="Устройств пока нет">Устройства 0/3</button></div>
   <div class="list">
-    <button data-msg="Приглашения скоро появятся"><span>Друзья</span>›</button>
+    <button data-go="friends"><span>Друзья</span>›</button>
     <button data-msg="Докупить пока нельзя"><span>Докупить устройства или трафик</span>›</button>
     <button data-msg="Оплат пока нет"><span>История оплат</span>›</button>
     <button data-go="connect"><span>Инструкции</span>›</button>
@@ -249,6 +267,26 @@ img{-webkit-user-drag:none;pointer-events:none}
   </div>
 </section>
 
+<section id="friends">
+  <div class="invite">
+    <img id="fpanda" alt="Панда">
+    <span class="tag">🎁 Подарок от панды</span>
+    <b>Позови друзей на борт</b>
+    <div class="deal"><em>👥 3 друга</em><span>=</span><em>🚀 3 дня</em></div>
+  </div>
+  <div class="card crew">
+    <b>Твой экипаж: <span id="fcount">0</span> из 3</b>
+    <div class="seats"><i>+</i><i>+</i><i>+</i><i class="gift">🎁</i></div>
+    <div class="bar"><i id="fbar"></i></div><p id="fleft">До бонуса: 3</p>
+  </div>
+  <div class="way"><span>📨</span><p>Отправь другу свою ссылку</p></div>
+  <div class="way"><span>👋</span><p>Он открывает её и жмёт «Старт»</p></div>
+  <div class="way"><span>🎉</span><p>Позови троих и получи 3 дня</p></div>
+  <div class="card" id="fbox"><p id="flink"></p></div>
+  <button class="main" id="fopen" data-pay="menu">📲 Открыть кабинет в Telegram</button>
+  <button class="main" id="fshare">📨 Отправить другу</button>
+  <button id="fcopy">🔗 Скопировать ссылку</button>
+</section>
 <section id="profile">
   <div class="card me"><img id="ava" alt="Аватар"><b id="name">Гость</b><p id="uid">Открой кабинет из Telegram</p><span id="badge">Нет подписки</span></div>
   <div class="row">
@@ -327,6 +365,7 @@ pill.id = 'pill';
 document.querySelector('nav').prepend(pill);
 function movePill() {
   const b = document.querySelector('nav button.on');
+  if (!b) { pill.style.width = 0; return; }
   pill.style.width = b.offsetWidth + 'px';
   pill.style.transform = `translateX(${b.offsetLeft}px)`;
 }
@@ -345,6 +384,32 @@ document.addEventListener('click', e => {
   try {
     tg.openInvoice(link, status => say(status === 'paid' ? '🎉 Оплата прошла! Подписка появится после нового /start' : 'Оплата не завершена'));
   } catch { say('Обнови Telegram или оплати в чате бота'); }
+});
+{
+  const id = tg?.initDataUnsafe?.user?.id;
+  const link = id ? 'https://t.me/BrozerVPN_bot?start=ref_' + id : '';
+  const total = Math.min(3, Math.max(0, parseInt(new URLSearchParams(location.search).get('friends')) || 0));
+  const el = x => document.getElementById(x);
+  const say = text => { el('toast').textContent = text; setTimeout(() => el('toast').textContent = '', 3000); };
+  el('fcount').textContent = total;
+  el('fbar').style.width = total / 3 * 100 + '%';
+  el('fleft').textContent = total < 3 ? 'До бонуса: ' + (3 - total) : '✅ Бонус получен, акция завершена';
+  if (total >= 3) ['fshare', 'fcopy', 'fbox'].forEach(x => el(x).hidden = true);
+  if (link) el('flink').textContent = link;
+  el('fopen').hidden = !!link;
+  el('fbox').hidden = !link;
+  el('fshare').addEventListener('click', () => {
+    if (!link) return location.href = 'https://t.me/BrozerVPN_bot?start=menu';
+    tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Залетай в Brozer VPN 🚀'));
+  });
+  el('fcopy').addEventListener('click', () => {
+    if (!link) return location.href = 'https://t.me/BrozerVPN_bot?start=menu';
+    navigator.clipboard.writeText(link).then(() => say('Ссылка скопирована'), () => say('Зажми ссылку и скопируй'));
+  });
+}
+document.getElementById('fpanda').src = document.querySelector('header img').src;
+document.querySelectorAll('.seats i:not(.gift)').forEach((seat, i) => {
+  if (i < parseInt(document.getElementById('fcount').textContent)) { seat.textContent = '🐼'; seat.classList.add('full'); }
 });
 </script>
 </body>
