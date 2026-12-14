@@ -220,7 +220,8 @@ img{-webkit-user-drag:none;pointer-events:none}
     <div class="price">30 <small>дней</small></div>
     <div class="coins"><b>⭐️ 125</b><em>или</em><b>💎 2.5 $</b></div>
     <ul><li>📱 До 3-х устройств</li><li>⚡ Быстрые сервера</li><li>🔗 Для Happ и INCY</li><li>🐼 Поддержка прямо в боте</li></ul>
-    <button class="main" data-msg="Оплати в чате бота кнопкой «Оплатить подписку»">⭐️ Оплатить звёздами</button>
+    <button class="main" data-stars>⭐️ Оплатить звёздами здесь</button>
+    <button data-pay="menu">💬 Оплатить в чате бота</button>
     <button class="crypto" data-pay="crypto">💎 Оплатить криптой</button>
   </div>
   <div class="plan vip blue">
@@ -335,6 +336,15 @@ document.addEventListener('click', () => { movePill(); });
 document.addEventListener('click', e => {
   const open = e.target.closest('.info')?.parentElement;
   document.querySelectorAll('.srv').forEach(li => li.classList.toggle('open', li === open && !li.classList.contains('open')));
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-stars]')) return;
+  const link = new URLSearchParams(location.search).get('stars');
+  const say = text => { const t = document.getElementById('toast'); t.textContent = text; setTimeout(() => t.textContent = '', 5000); };
+  if (!link?.startsWith('https://t.me/') || !tg?.initData) return say('Открой кабинет из нового /start в боте');
+  try {
+    tg.openInvoice(link, status => say(status === 'paid' ? '🎉 Оплата прошла! Подписка появится после нового /start' : 'Оплата не завершена'));
+  } catch { say('Обнови Telegram или оплати в чате бота'); }
 });
 </script>
 </body>
