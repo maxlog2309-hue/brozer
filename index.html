@@ -230,9 +230,11 @@ img{-webkit-user-drag:none;pointer-events:none}
 #party::after{opacity:.55;background-image:radial-gradient(circle at 12% 18%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 74% 14%,#a9d8ff 0 1px,transparent 2px),radial-gradient(circle at 88% 62%,#fff 0 1px,transparent 2px),radial-gradient(circle at 25% 72%,#9dffbd 0 1px,transparent 2px),radial-gradient(circle at 62% 84%,#fff 0 1px,transparent 2px);background-size:230px 230px;animation:starDrift 34s linear infinite}
 #party.out{animation:fadeout .48s ease both}
 #trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-#flyer{position:absolute;z-index:3;transform:translate(-50%,-50%);will-change:transform;pointer-events:none;filter:drop-shadow(0 16px 34px rgba(38,150,255,.24)) drop-shadow(0 0 24px rgba(70,255,151,.15))}
-#flyer img{display:block;width:auto;max-width:min(88vw,440px);object-fit:contain}
-#flyer img.idle{animation:hover 2.8s ease-in-out infinite}
+#flyer{position:absolute;z-index:3;transform:translate3d(-50%,-50%,0);will-change:transform,opacity;pointer-events:none;filter:drop-shadow(0 16px 34px rgba(38,150,255,.24)) drop-shadow(0 0 24px rgba(70,255,151,.15));backface-visibility:hidden;transform-origin:50% 50%}
+#flyer img{display:block;width:auto;max-width:min(88vw,440px);object-fit:contain;transform:translateZ(0);backface-visibility:hidden}
+#flyer img.idle{animation:hover 3.2s cubic-bezier(.45,0,.55,1) infinite}
+#flyer img.flying{animation:pandaFlight 1.8s cubic-bezier(.45,0,.55,1) infinite;transform-origin:50% 55%}
+@keyframes pandaFlight{0%,100%{transform:translate3d(0,0,0) scale(1) rotate(-.6deg)}25%{transform:translate3d(0,-3px,0) scale(1.008) rotate(.35deg)}50%{transform:translate3d(0,-5px,0) scale(1.014) rotate(.7deg)}75%{transform:translate3d(0,-2px,0) scale(1.006) rotate(-.2deg)}}
 #partytext{position:absolute;z-index:4;left:0;right:0;bottom:calc(5vh + env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:12px;padding:0 22px;text-align:center;opacity:0;transform:translateY(26px) scale(.98);pointer-events:none;transition:opacity .55s ease,transform .7s cubic-bezier(.2,.9,.25,1.2);text-shadow:0 2px 18px rgba(0,0,0,.8)}
 #partytext.show{opacity:1;transform:none;pointer-events:auto}
 #partytext b{font-size:clamp(24px,6vw,32px);line-height:1.12;font-weight:900;letter-spacing:-.6px}
@@ -249,7 +251,7 @@ img{-webkit-user-drag:none;pointer-events:none}
 @keyframes starDrift{from{background-position:0 0}to{background-position:-230px 230px}}
 @keyframes burst{0%{transform:translate(0,0) rotate(0) scale(0);opacity:1}12%{opacity:1;transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5)) rotate(calc(var(--r)*.4)) scale(1)}60%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 260px)) rotate(var(--r)) scale(1);opacity:0}}
 @media(max-height:700px){#partytext{bottom:calc(3vh + env(safe-area-inset-bottom,0px));gap:8px}#partytext b{font-size:23px}#flyer img{max-width:min(78vw,360px)}}
-@media (prefers-reduced-motion:reduce){#party,#party::before,#party::after,#partytext button,#flyer img.idle,#confetti i{animation:none}#partytext{transition:none}}
+@media (prefers-reduced-motion:reduce){#party,#party::before,#party::after,#partytext button,#flyer img.idle,#flyer img.flying,#confetti i{animation:none}#partytext{transition:none}}
 </style>
 </head>
 <body>
@@ -484,23 +486,39 @@ function flightPath(W, H) {
 }
 let partyTimers = [], partyStop = null, leaving = false;
 function startTrail(getState) {
-  const cvs = $('trail'), ctx = cvs.getContext && cvs.getContext('2d');
+  const cvs = $('trail'), ctx = cvs.getContext && cvs.getContext('2d', {alpha:true, desynchronized:true});
   if (!ctx) return () => {};
-  cvs.width = innerWidth; cvs.height = innerHeight;
-  let parts = [], last = performance.now(), t0 = last, raf = 0, live = true;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  const W = innerWidth, H = innerHeight;
+  cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+  cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let parts = [], last = performance.now(), t0 = last, raf = 0, live = true, spawn = 0;
   const loop = now => {
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!live) return;
+    const dt = Math.min(.04, Math.max(0, (now - last) / 1000)); last = now;
     const st = getState((now - t0) / 1000);
-    if (st) for (let i = 0; i < 2; i++) parts.push({x: st.x + (Math.random() - .5) * 12, y: st.y + (Math.random() - .5) * 12, life: 1, r: 11 + Math.random() * 13, c: Math.random() < .55 ? '95,191,138' : '127,180,255'});
-    parts = parts.filter(q => (q.life -= dt * 1.7) > 0).slice(-90);
-    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    // Spawn by elapsed time, not by frame count: trail density stays consistent at 60/120/144 Hz.
+    if (st) {
+      spawn += dt;
+      while (spawn >= 1 / 75) {
+        spawn -= 1 / 75;
+        parts.push({x:st.x+(Math.random()-.5)*8,y:st.y+(Math.random()-.5)*8,life:1,r:9+Math.random()*12,c:Math.random()<.58?'95,255,169':'105,190,255'});
+      }
+    }
+    parts = parts.filter(q => (q.life -= dt * 1.45) > 0).slice(-150);
+    ctx.clearRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
     for (const q of parts) {
-      const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r);
-      g.addColorStop(0, `rgba(${q.c},${q.life * .9})`); g.addColorStop(1, `rgba(${q.c},0)`);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.3); ctx.fill();
+      const g = ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r);
+      g.addColorStop(0,`rgba(${q.c},${q.life*.72})`);
+      g.addColorStop(.42,`rgba(${q.c},${q.life*.28})`);
+      g.addColorStop(1,`rgba(${q.c},0)`);
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();
     }
-    if (live && (st || parts.length)) raf = requestAnimationFrame(loop); else ctx.clearRect(0, 0, cvs.width, cvs.height);
+    ctx.globalCompositeOperation = 'source-over';
+    if (st || parts.length) raf = requestAnimationFrame(loop);
+    else { live = false; ctx.clearRect(0,0,W,H); }
   };
   raf = requestAnimationFrame(loop);
   return () => { live = false; cancelAnimationFrame(raf); };
@@ -518,7 +536,7 @@ async function celebrate() {
   const W = innerWidth, H = innerHeight, cx = W / 2, cy = .34 * H, imgH = Math.min(.43 * H, 420, W * .88 / (1039 / 1135));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || !flyer.animate;
   leaving = false; partyTimers.forEach(clearTimeout); partyTimers = [];
-  img.style.height = imgH + 'px'; img.classList.remove('idle'); text.classList.remove('show');
+  img.style.height = imgH + 'px'; img.classList.remove('idle'); img.classList.add('flying'); text.classList.remove('show');
   flyer.style.left = cx + 'px'; flyer.style.top = cy + 'px';
   conf.className = ''; conf.replaceChildren();
   const colors = ['#a8ccf0', '#ffe29a', '#8fe0b4', '#c9a9ff', '#ffffff'];
@@ -529,14 +547,16 @@ async function celebrate() {
   }
   party.className = ''; party.hidden = false;
   const path = flightPath(W, H);
-  const settle = () => { text.classList.add('show'); img.classList.add('idle'); };
+  const settle = () => { img.classList.remove('flying'); text.classList.add('show'); img.classList.add('idle'); };
   if (reduce) { flyer.style.transform = 'translate(-50%,-50%)'; settle(); return; }
   const frames = [];
-  for (let i = 0; i <= 80; i++) {
-    const s = path.at(path.D * i / 80);
-    frames.push({offset: i / 80, opacity: s.opacity, transform: `translate(-50%,-50%) translate(${s.x}px,${s.y}px) rotate(${s.rot}deg) scale(${s.scale})`});
+  const frameCount = 240;
+  for (let i = 0; i <= frameCount; i++) {
+    const u = i / frameCount, s = path.at(path.D * u);
+    frames.push({offset:u,opacity:s.opacity,transform:`translate3d(-50%,-50%,0) translate3d(${s.x}px,${s.y}px,0) rotate(${s.rot}deg) scale(${s.scale})`});
   }
-  flyer.animate(frames, {duration: path.D * 1000, easing: 'linear', fill: 'forwards'});
+  flyer.getAnimations?.().forEach(a => a.cancel());
+  flyer.animate(frames,{duration:path.D*1000,easing:'linear',fill:'forwards'});
   const tailL = {x: -.36 * imgH * (1039 / 1135), y: .24 * imgH};
   partyStop = startTrail(t => {
     if (t > path.D) return null;
@@ -552,6 +572,7 @@ function leaveParty() {
   partyTimers.forEach(clearTimeout); partyStop?.();
   const party = $('party'), flyer = $('flyer'), W = innerWidth, H = innerHeight;
   $('partytext').classList.remove('show');
+  $('partyImg').classList.remove('idle','flying');
   const r = flyer.getBoundingClientRect(), dx = r.left + r.width / 2 - W / 2, dy = r.top + r.height / 2 - .38 * H;
   flyer.getAnimations?.().forEach(a => a.cancel());
   if (flyer.animate) {
@@ -567,7 +588,7 @@ function leaveParty() {
     });
   }
   setTimeout(() => party.classList.add('out'), 180);
-  setTimeout(() => { party.hidden = true; party.className = ''; flyer.getAnimations?.().forEach(a => a.cancel()); leaving = false; }, 640);
+  setTimeout(() => { party.hidden = true; party.className = ''; flyer.getAnimations?.().forEach(a => a.cancel()); $('partyImg').classList.remove('idle','flying'); leaving = false; }, 700);
 }
 $('partyBtn').onclick = leaveParty;
 $('keycopy').onclick = () => {
