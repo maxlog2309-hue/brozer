@@ -244,6 +244,20 @@ img{-webkit-user-drag:none;pointer-events:none}
 @keyframes nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 @keyframes burst{0%{transform:translate(0,0) rotate(0) scale(0);opacity:1}12%{opacity:1;transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5)) rotate(calc(var(--r)*.4)) scale(1)}60%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 260px)) rotate(var(--r)) scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){#party,#partytext button,#flyer img.idle,#confetti i{animation:none}#partytext{transition:none}}
+
+/* карточка с ключом */
+.keyfull{text-align:left;border:2px solid transparent;background:linear-gradient(160deg,#33599a,#1f3563) padding-box,linear-gradient(135deg,#e0efff,#8f7bff,#5fbf8a,#b7dcff) border-box;box-shadow:0 0 22px rgba(140,185,255,.35);position:relative;overflow:hidden;isolation:isolate}
+.keyfull::before{content:"";position:absolute;top:0;bottom:0;left:0;width:55%;z-index:-1;pointer-events:none;background:linear-gradient(105deg,transparent,rgba(190,220,255,.3),transparent);transform:translateX(-110%);animation:sheen 5s ease-in-out infinite}
+.keyhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.keyhead b{font-size:18px}
+.chip{padding:5px 12px;border-radius:99px;background:rgba(95,191,138,.25);color:#c4f1d6;font-size:13px;white-space:nowrap}
+#keytext{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-height:none;padding:14px 16px;border-radius:22px;background:rgba(6,12,30,.55);border:1px solid rgba(168,204,240,.25);color:#cfe5ff;font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;word-break:break-all}
+#keytext.open{-webkit-line-clamp:unset;display:block;max-height:190px;overflow:auto}
+.keybox .linkbtn{background:none!important;border:0!important;box-shadow:none!important;padding:2px;color:#a8ccf0;font-size:14px;justify-self:center}
+.keybox .hint{text-align:center;font-size:13px;color:var(--mute)}
+#keycopy{transition:background .3s,transform .2s}
+#keycopy.done{background:linear-gradient(135deg,#9be3b9,#5fbf8a);transform:scale(1.03)}
+@media (prefers-reduced-motion:reduce){.keyfull::before{animation:none}}
 </style>
 </head>
 <body>
@@ -298,15 +312,17 @@ img{-webkit-user-drag:none;pointer-events:none}
 
 <section id="connect">
   <div class="guide"><img alt="Панда-помощник"><p>Привет! Три шага, и готово <span>👇</span></p></div>
-  <div class="card keybox" id="keybox" hidden>
-    <b>🔑 Твой ключ</b>
-    <p class="until" id="keyUntil"></p>
+  <div class="card keybox keyfull" id="keybox" hidden>
+    <div class="keyhead"><b>🔑 Твой ключ</b><span class="chip" id="keyUntil"></span></div>
     <code id="keytext"></code>
-    <button class="main" id="keycopy">🔗 Скопировать ключ</button>
+    <button class="linkbtn" id="keymore" type="button">Показать весь ключ</button>
+    <button class="main" id="keycopy" type="button">🔗 Скопировать ключ</button>
+    <p class="hint">В Happ или INCY нажми «+» и выбери «Вставить из буфера обмена»</p>
   </div>
   <div class="card keybox" id="keychat" hidden>
-    <b>🔑 Ключ уже в чате с ботом</b>
-    <p>Открой бота и нажми «Ваш ключ-подписка». Ключ придёт сообщением.</p>
+    <b>🔑 Ключ не подгрузился</b>
+    <p>Открой кабинет из нового сообщения /start или получи ключ прямо в чате.</p>
+    <button class="main" data-pay="key">🔑 Получить ключ в чате</button>
   </div>
   <div class="card keybox" id="nokey">
     <b>🔒 Ключ появится после оплаты</b>
@@ -443,7 +459,7 @@ function render() {
   $('keychat').hidden = !(active && !sub.key);
   $('nokey').hidden = active;
   $('keytext').textContent = sub.key;
-  $('keyUntil').textContent = active ? 'Подписка до ' + date : '';
+  $('keyUntil').textContent = active ? 'активен до ' + date : '';
   return active;
 }
 function flightPath(W, H) {
@@ -564,14 +580,27 @@ function leaveParty() {
   setTimeout(() => { party.hidden = true; party.className = ''; flyer.getAnimations?.().forEach(a => a.cancel()); leaving = false; }, 640);
 }
 $('partyBtn').onclick = leaveParty;
+$('keymore').onclick = () => {
+  const open = $('keytext').classList.toggle('open');
+  $('keymore').textContent = open ? 'Свернуть' : 'Показать весь ключ';
+};
+let copyTimer;
 $('keycopy').onclick = () => {
-  const done = () => notify('Ключ скопирован. Вставь его в Happ или INCY');
+  const btn = $('keycopy');
+  const done = () => {
+    btn.textContent = '✅ Скопировано';
+    btn.classList.add('done');
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { btn.textContent = '🔗 Скопировать ключ'; btn.classList.remove('done'); }, 2200);
+    notify('Ключ скопирован. Вставь его в Happ или INCY');
+  };
   const fallback = () => {
+    $('keytext').classList.add('open'); $('keymore').textContent = 'Свернуть';
     const range = document.createRange(); range.selectNodeContents($('keytext'));
     getSelection().removeAllRanges(); getSelection().addRange(range);
-    notify('Ключ выделен, нажми «Копировать»');
+    notify('Ключ выделен: зажми его и выбери «Копировать»');
   };
-  navigator.clipboard?.writeText(sub.key).then(done, fallback) ?? fallback();
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(sub.key).then(done, fallback); else fallback();
 };
 function activateNow() {
   sub = {until: Date.now() + 30 * day, plan: 'cosmic', key: sub.key};
